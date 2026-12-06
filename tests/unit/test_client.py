@@ -3093,6 +3093,40 @@ class TestClient(unittest.TestCase):
         self.assertEqual(fields["x-goog-signature"], EXPECTED_SIGN)
         self.assertEqual(fields["policy"], EXPECTED_POLICY)
 
+    def test_get_signed_policy_v4_w_access_token_and_universe_domain(self):
+        import datetime
+
+        BUCKET_NAME = "bucket-name"
+        BLOB_NAME = "object-name"
+        PROJECT = "PROJECT"
+        universe_domain = "example.com"
+
+        credentials = _make_credentials(
+            project=PROJECT, universe_domain=universe_domain
+        )
+        client = self._make_one(
+            project=PROJECT,
+            credentials=credentials,
+            client_options={"universe_domain": universe_domain},
+        )
+
+        dtstamps_patch, now_patch, expire_secs_patch = _time_functions_patches()
+        with dtstamps_patch, now_patch, expire_secs_patch:
+            with mock.patch(
+                "google.cloud.storage.client._sign_message", return_value=b"DEADBEEF"
+            ) as sign_message:
+                client.generate_signed_post_policy_v4(
+                    BUCKET_NAME,
+                    BLOB_NAME,
+                    expiration=datetime.datetime(2020, 3, 12),
+                    service_account_email="test@mail.com",
+                    access_token="token",
+                )
+
+        sign_message.assert_called_once_with(
+            mock.ANY, "token", "test@mail.com", universe_domain
+        )
+
     def test_list_buckets_w_partial_success(self):
         from google.cloud.storage.client import _item_to_bucket
         from google.cloud.storage.client import _buckets_page_start
